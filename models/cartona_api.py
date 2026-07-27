@@ -3,12 +3,12 @@ from odoo.exceptions import UserError
 import requests
 import json
 import logging
-import threading
 from datetime import datetime, timedelta
 
 from odoo.modules.registry import Registry
 
 _logger = logging.getLogger(__name__)
+_PENDING_SYNCED_ACKS_KEY = 'cartona.pending_synced_acks'
 
 
 class CartonaAPI(models.Model):
@@ -185,7 +185,11 @@ class CartonaAPI(models.Model):
         return self._normalize_api_response(result)
 
     def ack_order_synced(self, order_record):
-        """Notify Cartona that an inbound order was successfully processed (fire-and-forget)."""
+        """Notify Cartona that an inbound order was successfully processed.
+
+        The HTTP ack is scheduled on cr.postcommit so supplier-integrations is
+        only told the order synced after the import transaction commits.
+        """
         if not order_record.cartona_id:
             return
         if not self._sync_active():
@@ -193,6 +197,13 @@ class CartonaAPI(models.Model):
 
         config = self._get_cartona_config()
         cartona_id = order_record.cartona_id
+        pending_acks = self.env.cr.postcommit.data.setdefault(
+            _PENDING_SYNCED_ACKS_KEY, set(),
+        )
+        dedupe_key = (config.id, cartona_id)
+        if dedupe_key in pending_acks:
+            return
+        pending_acks.add(dedupe_key)
         endpoint = f'order/update-order-status/{cartona_id}'
         url = f"{config.api_base_url.rstrip('/')}/{endpoint.lstrip('/')}"
         headers = config.get_api_headers()
@@ -215,11 +226,23 @@ class CartonaAPI(models.Model):
         })
 
         def _post_ack():
+            ack_order_name = order_name
             response_status = None
             response_body = None
             log_status = 'error'
             message = _('Inbound synced ack failed for order %s') % cartona_id
             try:
+                with Registry(db_name).cursor() as cr:
+                    env = api.Environment(cr, uid, context)
+                    order = env['sale.order'].browse(order_id)
+                    if not order.exists():
+                        _logger.warning(
+                            'Skipping Cartona synced ack for %s: sale.order %s '
+                            'missing after commit',
+                            cartona_id, order_id,
+                        )
+                        return
+                    ack_order_name = order.display_name
                 response = requests.post(
                     url, json=payload, headers=headers, timeout=timeout,
                 )
@@ -257,7 +280,7 @@ class CartonaAPI(models.Model):
                         message=message,
                         record_model='sale.order',
                         record_id=order_id,
-                        record_name=order_name,
+                        record_name=ack_order_name,
                         action_type=action_type,
                         request_data=request_data,
                         response_data=env['cartona.api']._serialize_for_log({
@@ -272,7 +295,7 @@ class CartonaAPI(models.Model):
                     cartona_id, err,
                 )
 
-        threading.Thread(target=_post_ack, daemon=True).start()
+        self.env.cr.postcommit.add(_post_ack)
 
     def update_order_details(self, order_record, order_details_list):
         if not order_record.cartona_id:
