@@ -57,7 +57,7 @@ class StockPicking(models.Model):
 
     def action_fill_move_quantity_with_demand(self):
         for picking in self:
-            for move in picking.move_ids_without_package:
+            for move in picking.move_ids:
                 move.quantity = move.product_uom_qty
 
     def button_validate(self):

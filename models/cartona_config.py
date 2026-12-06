@@ -37,13 +37,10 @@ class CartonaConfig(models.Model):
     _description = 'Cartona Integration Configuration'
     _rec_name = 'name'
     _order = 'sequence, name'
-    _sql_constraints = [
-        (
-            'warehouse_uniq',
-            'unique(warehouse_id)',
-            'Only one Cartona configuration is allowed per warehouse.',
-        ),
-    ]
+    _warehouse_uniq = models.Constraint(
+        'unique(warehouse_id)',
+        'Only one Cartona configuration is allowed per warehouse.',
+    )
 
     name = fields.Char(default='Cartona', required=True)
     sequence = fields.Integer(default=10)
@@ -150,10 +147,7 @@ class CartonaConfig(models.Model):
         raise UserError(_('Cartona configuration cannot be duplicated.'))
 
     def unlink(self):
-        manager_group = self.env.ref(
-            'cartona_odoo.group_cartona_manager', raise_if_not_found=False,
-        )
-        if not manager_group or manager_group not in self.env.user.groups_id:
+        if not self.env.user.has_group('cartona_odoo.group_cartona_manager'):
             raise UserError(_('Cartona configuration cannot be deleted.'))
         for config in self:
             if self.env['sale.order'].search_count([

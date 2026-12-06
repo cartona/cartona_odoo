@@ -49,7 +49,7 @@
                         domain="[('sync_status', '=', 'error')]"/>
                 <filter name="filter_pending" string="Pending"
                         domain="[('sync_status', 'in', ['not_synced', 'syncing'])]"/>
-                <group expand="0" string="Group By">
+                <group>
                     <filter name="group_status" string="Status"
                             context="{'group_by': 'sync_status'}"/>
                     <filter name="group_config" string="Configuration"
