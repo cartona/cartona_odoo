@@ -146,7 +146,7 @@
                         domain="[('entry_type', '=', 'system')]"/>
                 <filter name="filter_info" string="Info"
                         domain="[('status', '=', 'info')]"/>
-                <group expand="0" string="Group By">
+                <group>
                     <filter name="group_entry_type" string="Entry Type"
                             context="{'group_by': 'entry_type'}"/>
                     <filter name="group_order" string="Cartona Order #"
@@ -230,7 +230,7 @@
                         domain="[('operation_type', '=', 'order_pull')]"/>
                 <filter name="filter_status_sync" string="Status Sync"
                         domain="[('operation_type', '=', 'status_sync')]"/>
-                <group expand="0" string="Group By">
+                <group>
                     <filter name="group_operation" string="Operation" context="{'group_by': 'operation_type'}"/>
                     <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
                     <filter name="group_action_type" string="Action Type" context="{'group_by': 'action_type'}"/>

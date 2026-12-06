@@ -11,8 +11,8 @@ def post_init_hook(env):
     """
     admin = env.ref('base.user_admin')
     manager_group = env.ref('cartona_odoo.group_cartona_manager')
-    if manager_group not in admin.groups_id:
-        admin.write({'groups_id': [(4, manager_group.id)]})
+    if manager_group not in admin.group_ids:
+        admin.write({'group_ids': [(4, manager_group.id)]})
 
 
 def uninstall_hook(env):

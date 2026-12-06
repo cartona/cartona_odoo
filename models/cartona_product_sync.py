@@ -7,13 +7,10 @@ class CartonaProductSync(models.Model):
     _rec_name = 'display_name'
     _order = 'cartona_config_id, product_id'
 
-    _sql_constraints = [
-        (
-            'product_config_uniq',
-            'unique(product_id, cartona_config_id)',
-            'Only one sync record per variant and Cartona configuration.',
-        ),
-    ]
+    _product_config_uniq = models.Constraint(
+        'unique(product_id, cartona_config_id)',
+        'Only one sync record per variant and Cartona configuration.',
+    )
 
     product_id = fields.Many2one(
         'product.product',
