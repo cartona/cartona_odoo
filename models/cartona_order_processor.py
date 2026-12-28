@@ -200,7 +200,11 @@ class CartonaOrderProcessor(models.Model):
         return result
 
     def _mark_order_sync_error(self, order, message):
-        if not order:
+        # The pull sees the same rejected orders every minute. Rewriting them would clash
+        # with anything else saving those orders, and lose the whole pull.
+        if not order or (
+            order.cartona_sync_status == 'error' and order.cartona_error_message == message
+        ):
             return
         order.with_context(skip_cartona_sync=True).write({
             'cartona_sync_status': 'error',
@@ -563,13 +567,10 @@ class CartonaOrderProcessor(models.Model):
                         lambda p: p.picking_type_code == 'outgoing' and p.state == 'done'
                     )
                     if done_pickings:
-                        order.with_context(skip_cartona_sync=True).write({
-                            'cartona_sync_status': 'error',
-                            'cartona_error_message': _(
-                                "Cartona sent '%s' but the order has a validated delivery (%s). "
-                                "Manual cancellation / return required."
-                            ) % (cartona_status, ', '.join(done_pickings.mapped('name'))),
-                        })
+                        self._mark_order_sync_error(order, _(
+                            "Cartona sent '%s' but the order has a validated delivery (%s). "
+                            "Manual cancellation / return required."
+                        ) % (cartona_status, ', '.join(done_pickings.mapped('name'))))
                         return False
                     order.picking_ids.filtered(
                         lambda p: p.state not in ('done', 'cancel')
@@ -585,10 +586,7 @@ class CartonaOrderProcessor(models.Model):
                 "Error applying Cartona status '%s' to order %s: %s",
                 cartona_status, order.name, err,
             )
-            order.with_context(skip_cartona_sync=True).write({
-                'cartona_sync_status': 'error',
-                'cartona_error_message': 'State transition error: %s' % err,
-            })
+            self._mark_order_sync_error(order, 'State transition error: %s' % err)
             return False
 
     def _complete_delivery(self, picking):
