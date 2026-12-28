@@ -1,6 +1,6 @@
 {
     'name': 'Cartona Integration',
-    'version': '19.0.2.0.52',
+    'version': '19.0.2.0.53',
     'category': 'Sales',
     'summary': 'Cartona supplier integration for Odoo 18',
     'description': """
